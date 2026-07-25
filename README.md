@@ -4,3 +4,7 @@
 データはアクセスキーを持つメンバーのみ閲覧・登録できる。
 
 本体リポジトリ: https://github.com/taichi-kgm/sales-report-app （プライベート）
+
+## 同梱ページ
+
+- [TOKYO PACK 出展ブース 3Dプラン](tokyopack-booth/) … ライトボックスで構成した8小間ブースの3D検討モデル（3案切替）
