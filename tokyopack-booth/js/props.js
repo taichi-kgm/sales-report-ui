@@ -37,14 +37,43 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
 };
 
 // ============================================================
-// 1. 製品一覧（サイズは仮値。後で実寸に差し替え）
+// 1. 製品一覧
 // ============================================================
+// 寸法の出典は各機の【電力仕様書】実寸（Ocean デスクトップ\【電力仕様書】）。
+// 電力仕様書の「長さ」＝正面から見た間口 → w、「幅」＝奥行 → d に対応させている。
+// provisional: true のものだけが仮値（＝差し替え待ち）。
 export const PRODUCTS = [
-  { id: 'bm1800', name: 'BM1800', type: 'roll', size: { w: 2.30, d: 1.10, h: 1.45 }, copy: '実機デモ実施' },
-  { id: 'sg1311', name: 'JWEI SG1311', type: 'flatbed', size: { w: 2.05, d: 1.75, h: 1.15 }, copy: 'カッティング実演' },
-  { id: 'fanv', name: '立式FAN', type: 'fanV', size: { w: 0.80, d: 0.70, h: 1.95 }, copy: '送風デモ' },
-  { id: 'fanm', name: '移動式FAN', type: 'fanM', size: { w: 0.75, d: 0.65, h: 1.25 }, copy: '移動・設置が容易' },
-  { id: 'ijsp', name: 'インクジェットSP', type: 'printer', size: { w: 2.90, d: 0.95, h: 1.55 }, copy: '出力サンプル配布' },
+  {
+    id: 'bm1800', name: 'OT-BM1800', type: 'roll',
+    size: { w: 2.50, d: 1.74, h: 2.03 }, weight: 1848,
+    src: '電力仕様書 ver1(260424) 木型ユニット有バージョン',
+    copy: '実機デモ実施',
+  },
+  {
+    id: 'sg1311', name: 'JWEI SG1311', type: 'flatbed',
+    size: { w: 2.259, d: 2.076, h: 1.345 },
+    src: '電力仕様書 Ver.1.2（機械本体）',
+    copy: 'カッティング実演',
+  },
+  {
+    id: 'fanv', name: '立式FAN φ3.0m', type: 'fanV',
+    size: { w: 3.00, d: 3.00, h: 2.66 },
+    fan: { blade: 3.00, hubY: 2.40, blades: 5, baseD: 1.20 }, weight: 61,
+    src: 'OT-SCF3.0 カタログ20250902（羽根φ3.0m・5枚・45/16kg）',
+    copy: '羽根φ3.0m・風を体感',
+  },
+  {
+    id: 'fanm', name: '移動式FAN', type: 'fanM',
+    size: { w: 0.75, d: 0.65, h: 1.25 }, provisional: true,
+    src: '仮値（電力仕様書が未整備。実寸入手後に差し替え）',
+    copy: '移動・設置が容易',
+  },
+  {
+    id: 'ijsp', name: 'SP1200', type: 'printer',
+    size: { w: 2.385, d: 2.150, h: 1.68 }, weight: 1500,
+    src: '電力仕様書 Ver.1.0-260427（機械本体）',
+    copy: '出力サンプル配布',
+  },
 ];
 
 // levelling foot（水平調整脚）を4隅に配置する共通パーツ
@@ -83,7 +112,7 @@ export function buildMachine(spec) {
     case 'flatbed':
       return buildFlatbedMachine(spec.size);
     case 'fanV':
-      return buildFanVertical(spec.size);
+      return buildFanVertical(spec.fan);
     case 'fanM':
       return buildFanMobile(spec.size);
     case 'printer':
@@ -93,44 +122,48 @@ export function buildMachine(spec) {
   }
 }
 
-// --- roll: BM1800（ロール紙加工機、密閉筐体＋前面ローラー） ---
+// --- roll: OT-BM1800（フルオートボックスメイキングマシン） ---
+// 電力仕様書の 2500×1740×2030 に厳密に収める。
+// 排出トレイ・操作パネルなど、公称寸法の外へ出る飾りは付けない
+// （出た瞬間にレイアウト検証が実寸より甘くなるため）。
 function buildRollMachine({ w, d, h }) {
   const group = new THREE.Group();
 
-  // メイン筐体
-  const bodyH = h * 0.72;
-  const body = mesh(new THREE.BoxGeometry(w, bodyH, d * 0.85), matLib.body, 0, bodyH / 2, -d * 0.05);
-  group.add(body);
+  const bd = d * 0.94;                     // 筐体奥行
+  const legH = 0.17;
+  const lowH = h * 0.42;                   // 下部キャビネット
+  const upH = h * 0.30;                    // 中段（成形ユニット）
+  const topH = h - legH - lowH - upH;      // 上部ホッパー。ここで公称高さちょうどに届く
 
-  // ブランドの帯（teal stripe）
-  const stripe = mesh(new THREE.BoxGeometry(w * 1.001, h * 0.06, d * 0.86), matLib.teal, 0, bodyH * 0.55, -d * 0.05);
-  group.add(stripe);
+  addFeet(group, w, bd, legH, 0.14);
 
-  // 前面に突き出す横ローラー2本
-  const rollerLen = w * 0.9;
-  const rollerGeo = new THREE.CylinderGeometry(0.09, 0.09, rollerLen, 16);
-  const upperRoller = mesh(rollerGeo, matLib.metal, 0, bodyH * 0.78, d / 2 - 0.05);
-  upperRoller.rotation.z = Math.PI / 2;
-  group.add(upperRoller);
-  const lowerRoller = mesh(rollerGeo, matLib.metal, 0, bodyH * 0.55, d / 2 - 0.05);
-  lowerRoller.rotation.z = Math.PI / 2;
-  group.add(lowerRoller);
+  // 下部キャビネット＋ブランドの帯（帯を公称いっぱい、筐体をわずかに内側にして面を分ける）
+  group.add(mesh(new THREE.BoxGeometry(w * 0.99, lowH, bd * 0.99), matLib.body, 0, legH + lowH / 2, 0));
+  group.add(mesh(new THREE.BoxGeometry(w, h * 0.04, bd), matLib.teal, 0, legH + lowH * 0.84, 0));
 
-  // 右前方の操作パネル（傾斜）
-  const panel = mesh(new THREE.BoxGeometry(w * 0.22, h * 0.22, 0.05), matLib.trim, w * 0.32, bodyH + h * 0.06, d / 2 + 0.02);
+  // 中段：成形ユニット（前面に搬送ローラーを覗かせる）
+  const upY = legH + lowH;
+  group.add(mesh(new THREE.BoxGeometry(w, upH, bd * 0.9), matLib.trim, 0, upY + upH / 2, -bd * 0.02));
+  const rollerGeo = new THREE.CylinderGeometry(0.075, 0.075, w * 0.9, 14);
+  for (const t of [0.3, 0.72]) {
+    const r = mesh(rollerGeo, matLib.metal, 0, upY + upH * t, bd * 0.45 - 0.02);
+    r.rotation.z = Math.PI / 2;
+    group.add(r);
+  }
+
+  // 上部：給紙ホッパー
+  group.add(mesh(new THREE.BoxGeometry(w * 0.74, topH, bd * 0.66), matLib.body, 0, upY + upH + topH / 2, 0));
+  group.add(mesh(new THREE.BoxGeometry(w * 0.6, 0.02, bd * 0.5), matLib.sheet, 0, upY + upH + topH - 0.02, 0));
+
+  // 前面の操作パネル（筐体の内側に納める）
+  const panel = mesh(new THREE.BoxGeometry(w * 0.2, h * 0.16, 0.05), matLib.trim, w * 0.3, upY + upH * 0.75, bd / 2 - 0.03);
   panel.rotation.x = -0.35;
   group.add(panel);
-  const panelBezel = mesh(new THREE.BoxGeometry(w * 0.2, h * 0.03, 0.02), matLib.teal, w * 0.32, bodyH + h * 0.14, d / 2 + 0.05);
-  panelBezel.rotation.x = -0.35;
-  group.add(panelBezel);
+  group.add(mesh(new THREE.BoxGeometry(w * 0.15, h * 0.03, 0.01), matLib.teal, w * 0.3, upY + upH * 0.78, bd / 2 + 0.005));
 
-  // 出力トレイと印刷済みシート
-  const tray = mesh(new THREE.BoxGeometry(w * 0.6, 0.03, d * 0.35), matLib.metal, -w * 0.1, bodyH * 0.42, d / 2 + d * 0.15);
-  group.add(tray);
-  const sheet = mesh(new THREE.BoxGeometry(w * 0.5, 0.01, d * 0.3), matLib.sheet, -w * 0.1, bodyH * 0.42 + 0.02, d / 2 + d * 0.15);
-  group.add(sheet);
-
-  addFeet(group, w, d * 0.85, 0.06, 0.1);
+  // 排出トレイ（フットプリント内に収める）
+  group.add(mesh(new THREE.BoxGeometry(w * 0.62, 0.03, d * 0.22), matLib.metal, -w * 0.12, legH + lowH * 0.72, d / 2 - d * 0.12));
+  group.add(mesh(new THREE.BoxGeometry(w * 0.54, 0.012, d * 0.18), matLib.sheet, -w * 0.12, legH + lowH * 0.72 + 0.02, d / 2 - d * 0.12));
 
   group.userData.size = { w, d, h };
   return group;
@@ -155,11 +188,11 @@ function buildFlatbedMachine({ w, d, h }) {
   }
 
   // カッティングテーブル天板
-  const table = mesh(new THREE.BoxGeometry(w, tableTopH, d), matLib.body, 0, tableY + tableTopH / 2, 0);
+  const table = mesh(new THREE.BoxGeometry(w * 0.99, tableTopH, d), matLib.body, 0, tableY + tableTopH / 2, 0);
   group.add(table);
 
   // teal アクセントの帯（テーブル縁）
-  const edgeTrim = mesh(new THREE.BoxGeometry(w * 1.01, 0.02, 0.05), matLib.teal, 0, tableY + tableTopH + 0.01, d / 2 - 0.02);
+  const edgeTrim = mesh(new THREE.BoxGeometry(w, 0.02, 0.05), matLib.teal, 0, tableY + tableTopH + 0.01, d / 2 - 0.02);
   group.add(edgeTrim);
 
   // 素材シート（白）と裁断済み形状
@@ -174,8 +207,8 @@ function buildFlatbedMachine({ w, d, h }) {
     group.add(mesh(new THREE.BoxGeometry(c.sw, 0.006, c.sd), matLib.sheet, c.x, tableY + tableTopH + 0.011, c.z));
   }
 
-  // クロスガントリー（テーブル上を渡るビーム）
-  const gantryH = h - legH - tableTopH - 0.15;
+  // クロスガントリー（テーブル上を渡るビーム）。ビーム上端＝公称高さ
+  const gantryH = h - legH - tableTopH - 0.05;
   const railGeo = new THREE.BoxGeometry(0.06, 0.1, d);
   group.add(mesh(railGeo, matLib.trim, -w / 2 + 0.1, tableY + tableTopH + gantryH, 0));
   group.add(mesh(railGeo, matLib.trim, w / 2 - 0.1, tableY + tableTopH + gantryH, 0));
@@ -186,68 +219,77 @@ function buildFlatbedMachine({ w, d, h }) {
   const toolHead = mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), matLib.teal, 0, tableY + tableTopH + gantryH - 0.05, 0);
   group.add(toolHead);
 
-  // サイド操作ボックス
-  const sideBox = mesh(new THREE.BoxGeometry(0.18, 0.22, 0.16), matLib.trim, w / 2 + 0.11, tableY + 0.11, d / 2 - 0.2);
+  // サイド操作ボックス（公称寸法の内側に納める）
+  const sideBox = mesh(new THREE.BoxGeometry(0.18, 0.26, 0.16), matLib.trim, w / 2 - 0.11, tableY + 0.13, d / 2 - 0.2);
   group.add(sideBox);
-  const sideBezel = mesh(new THREE.BoxGeometry(0.12, 0.08, 0.01), matLib.teal, w / 2 + 0.2, tableY + 0.15, d / 2 - 0.2);
+  const sideBezel = mesh(new THREE.BoxGeometry(0.01, 0.1, 0.12), matLib.teal, w / 2 - 0.015, tableY + 0.17, d / 2 - 0.2);
   group.add(sideBezel);
 
   group.userData.size = { w, d, h };
   return group;
 }
 
-// --- fanV: 立式FAN（大型サーキュレーター） ---
-function buildFanVertical({ w, d, h }) {
+// --- fanV: 立式FAN（OT-SCF3.0 を展示用の自立スタンドに載せたもの） ---
+// 羽根はφ3.0m・5枚の水平回転。ハブ中心を hubY（既定2.40m）に置き、
+// 全高は 2.6m 弱に収めて造作上限 H2,700 をクリアする。
+// 干渉判定は「ベース＋支柱（φ1.2程度・床〜羽根下）」と
+// 「羽根の回転範囲（φ3.0・羽根の高さ帯だけ）」の2ボリュームに分ける。
+// ＝羽根の下は 2.2m 以下の什器なら潜り込ませてよい、という現実の設計条件をそのまま持たせる。
+function buildFanVertical({ blade = 3.0, hubY = 2.4, blades = 5, baseD = 1.2 } = {}) {
   const group = new THREE.Group();
+  const R = blade / 2;
 
-  // ベースプレート
-  const baseH = 0.06;
-  group.add(mesh(new THREE.CylinderGeometry(w * 0.45, w * 0.5, baseH, 20), matLib.trim, 0, baseH / 2, 0));
+  // ウェイト内蔵ベース（φ3.0mの自立に必要な重り）
+  const baseH = 0.13;
+  group.add(mesh(new THREE.CylinderGeometry(baseD / 2, baseD / 2 + 0.05, baseH, 28), matLib.trim, 0, baseH / 2, 0));
+  group.add(mesh(new THREE.CylinderGeometry(baseD / 2 - 0.06, baseD / 2 - 0.06, 0.02, 28), matLib.teal, 0, baseH + 0.01, 0));
 
-  // 支柱
-  const columnH = h * 0.55;
-  const columnR = 0.05;
-  group.add(mesh(new THREE.CylinderGeometry(columnR, columnR, columnH, 14), matLib.metal, 0, baseH + columnH / 2, 0));
-
-  // ファンハウジング中心の高さ
-  const fanY = baseH + columnH + h * 0.18;
-  const fanR = Math.min(w, h * 0.35) * 0.55;
-
-  // 背面円盤
-  const backDisc = mesh(new THREE.CylinderGeometry(fanR * 0.95, fanR * 0.95, 0.03, 24), matLib.body, 0, fanY, -0.03);
-  backDisc.rotation.x = Math.PI / 2;
-  group.add(backDisc);
-
-  // ガードリング（同心円、複数）
-  const ringRadii = [fanR, fanR * 0.78, fanR * 0.56, fanR * 0.34];
-  for (const r of ringRadii) {
-    const ring = mesh(new THREE.TorusGeometry(r, 0.012, 8, 28), matLib.metal, 0, fanY, 0.02);
-    ring.rotation.x = Math.PI / 2;
-    group.add(ring);
-  }
-  // 外枠リム
-  const rim = mesh(new THREE.TorusGeometry(fanR, 0.03, 10, 30), matLib.trim, 0, fanY, 0.02);
-  rim.rotation.x = Math.PI / 2;
-  group.add(rim);
-
-  // 羽根（3〜5枚）
-  const bladeCount = 4;
-  const bladeLen = fanR * 0.85;
-  for (let i = 0; i < bladeCount; i++) {
-    const angle = (i / bladeCount) * Math.PI * 2;
-    const blade = mesh(new THREE.BoxGeometry(0.05, bladeLen, 0.01), matLib.metal, 0, fanY, 0.015);
-    blade.position.x = Math.sin(angle) * bladeLen * 0.4;
-    blade.position.y = fanY + Math.cos(angle) * bladeLen * 0.4;
-    blade.rotation.z = angle;
-    group.add(blade);
+  // 転倒防止アウトリガー3本
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const leg = mesh(new THREE.BoxGeometry(0.09, 0.07, baseD * 0.92), matLib.trim, 0, baseH * 0.4, 0);
+    leg.position.set(Math.sin(a) * baseD * 0.4, baseH * 0.4, Math.cos(a) * baseD * 0.4);
+    leg.rotation.y = a;
+    group.add(leg);
   }
 
-  // 支柱の小型操作ボックス
-  const ctrlBox = mesh(new THREE.BoxGeometry(0.14, 0.16, 0.08), matLib.trim, 0, baseH + columnH * 0.4, columnR + 0.04);
-  group.add(ctrlBox);
-  group.add(mesh(new THREE.BoxGeometry(0.09, 0.05, 0.01), matLib.teal, 0, baseH + columnH * 0.4 + 0.03, columnR + 0.09));
+  // 支柱（下太・上細）
+  const poleH = hubY - baseH - 0.1;
+  group.add(mesh(new THREE.CylinderGeometry(0.075, 0.115, poleH, 20), matLib.metal, 0, baseH + poleH / 2, 0));
 
-  group.userData.size = { w, d, h };
+  // スマートコントロールボックス（A型 IP54）
+  group.add(mesh(new THREE.BoxGeometry(0.24, 0.32, 0.15), matLib.trim, 0, 1.25, 0.15));
+  group.add(mesh(new THREE.BoxGeometry(0.15, 0.17, 0.012), matLib.teal, 0, 1.29, 0.228));
+
+  // ダイレクトドライブモーター（ハブ）
+  const hubR = 0.29, hubH = 0.34;
+  group.add(mesh(new THREE.CylinderGeometry(hubR, hubR, hubH, 26), matLib.body, 0, hubY, 0));
+  group.add(mesh(new THREE.CylinderGeometry(hubR + 0.02, hubR + 0.02, 0.06, 26), matLib.teal, 0, hubY + 0.02, 0));
+  group.add(mesh(new THREE.CylinderGeometry(hubR * 0.5, hubR * 0.72, 0.1, 20), matLib.chrome, 0, hubY + hubH / 2 + 0.04, 0));
+
+  // 羽根（翼型アルミ・水平回転）＋ブレードホルダー＋省エネテールブレード
+  const bladeLen = R - hubR + 0.02;
+  for (let i = 0; i < blades; i++) {
+    const arm = new THREE.Group();
+    const b = mesh(new THREE.BoxGeometry(bladeLen, 0.035, 0.19), matLib.metal, hubR + bladeLen / 2 - 0.02, 0, 0);
+    b.rotation.x = 0.13;                                   // 迎角
+    arm.add(b);
+    arm.add(mesh(new THREE.BoxGeometry(0.17, 0.085, 0.13), matLib.trim, hubR + 0.06, 0, 0));
+    arm.add(mesh(new THREE.BoxGeometry(0.11, 0.03, 0.2), matLib.teal, R - 0.06, 0.025, 0));
+    arm.position.y = hubY;
+    arm.rotation.y = (i / blades) * Math.PI * 2;
+    group.add(arm);
+  }
+
+  const topY = hubY + hubH / 2 + 0.09;
+  group.userData.size = { w: blade, d: blade, h: topY };
+  // 羽根の下端（迎角込み）。ここより低い什器は羽根の下に入れてよい。
+  const bladeUnder = hubY - 0.14;
+  group.userData.hulls = [
+    { label: 'ベース・支柱', w: baseD + 0.1, d: baseD + 0.1, y0: 0, y1: bladeUnder },
+    { label: '羽根の回転範囲', w: blade, d: blade, y0: bladeUnder, y1: topY, round: true },
+  ];
+  group.userData.clearUnder = bladeUnder;
   return group;
 }
 
@@ -257,7 +299,8 @@ function buildFanMobile({ w, d, h }) {
 
   const casterR = 0.05;
   const bodyY0 = casterR * 2;
-  const bodyH = h - bodyY0;
+  const handleH = 0.22;                    // ハンドル分を残して本体高さを決める
+  const bodyH = h - bodyY0 - handleH;
 
   // 本体
   const body = mesh(new THREE.BoxGeometry(w, bodyH, d), matLib.body, 0, bodyY0 + bodyH / 2, 0);
@@ -268,26 +311,23 @@ function buildFanMobile({ w, d, h }) {
 
   // 正面ファングリル
   const fanR = Math.min(w, bodyH) * 0.42;
-  const grille = mesh(new THREE.CylinderGeometry(fanR, fanR, 0.02, 24), matLib.trim, 0, bodyY0 + bodyH * 0.55, d / 2 + 0.005);
+  const grille = mesh(new THREE.CylinderGeometry(fanR, fanR, 0.02, 24), matLib.trim, 0, bodyY0 + bodyH * 0.55, d / 2 - 0.025);
   grille.rotation.x = Math.PI / 2;
   group.add(grille);
+  // TorusGeometry は既にXY平面（穴の軸＝Z）なので回転させない。
+  // 回すとリングが水平になり、奥行が公称の倍近くまで膨らむ。
   const ringRadii = [fanR * 0.95, fanR * 0.7, fanR * 0.45];
   for (const r of ringRadii) {
-    const ring = mesh(new THREE.TorusGeometry(r, 0.01, 6, 22), matLib.metal, 0, bodyY0 + bodyH * 0.55, d / 2 + 0.02);
-    ring.rotation.x = Math.PI / 2;
-    group.add(ring);
+    group.add(mesh(new THREE.TorusGeometry(r, 0.01, 6, 22), matLib.metal, 0, bodyY0 + bodyH * 0.55, d / 2 - 0.011));
   }
 
-  // 押しハンドル（-Z側）
-  const handleH = 0.28;
-  const handleGeo = new THREE.CylinderGeometry(0.02, 0.02, handleH, 10);
-  const barL = mesh(handleGeo, matLib.metal, -w * 0.3, bodyY0 + bodyH + handleH * 0.3, -d / 2 - 0.02);
-  barL.rotation.x = 0.25;
-  group.add(barL);
-  const barR = mesh(handleGeo, matLib.metal, w * 0.3, bodyY0 + bodyH + handleH * 0.3, -d / 2 - 0.02);
-  barR.rotation.x = 0.25;
-  group.add(barR);
-  const grip = mesh(new THREE.CylinderGeometry(0.02, 0.02, w * 0.6, 10), matLib.trim, 0, bodyY0 + bodyH + handleH * 0.55, -d / 2 - 0.11);
+  // 押しハンドル（-Z側。公称のフットプリント内に収める）
+  const handleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.2, 10);
+  for (const sx of [-1, 1]) {
+    const bar = mesh(handleGeo, matLib.metal, sx * w * 0.3, bodyY0 + bodyH + 0.06, -d / 2 + 0.05);
+    group.add(bar);
+  }
+  const grip = mesh(new THREE.CylinderGeometry(0.02, 0.02, w * 0.6, 10), matLib.trim, 0, bodyY0 + bodyH + 0.16, -d / 2 + 0.05);
   grip.rotation.z = Math.PI / 2;
   group.add(grip);
 
@@ -297,12 +337,13 @@ function buildFanMobile({ w, d, h }) {
   return group;
 }
 
-// --- printer: インクジェットSP（大判プリンター） ---
+// --- printer: SP1200（フラットベッドUVプリンター） ---
+// 電力仕様書の 2385×2150×1680 に厳密に収める。
 function buildPrinter({ w, d, h }) {
   const group = new THREE.Group();
 
-  const legH = h * 0.42;
-  const bodyH = h * 0.5;
+  const legH = h * 0.44;
+  const bodyH = h * 0.53;
   const bodyY = legH;
 
   // 脚2本
@@ -314,13 +355,13 @@ function buildPrinter({ w, d, h }) {
   const body = mesh(new THREE.BoxGeometry(w, bodyH, d * 0.75), matLib.body, 0, bodyY + bodyH / 2, 0);
   group.add(body);
 
-  // メディアロール（背面下部の円柱）
-  const rollR = d * 0.22;
-  const roll = mesh(new THREE.CylinderGeometry(rollR, rollR, w * 0.85, 18), matLib.metal, 0, legH * 0.55, -d / 2 + rollR * 0.6);
+  // メディアロール（背面下部の円柱。公称の内側に収める）
+  const rollR = d * 0.16;
+  const roll = mesh(new THREE.CylinderGeometry(rollR, rollR, w * 0.85, 18), matLib.metal, 0, legH * 0.5, -d / 2 + rollR * 1.1);
   roll.rotation.z = Math.PI / 2;
   group.add(roll);
   // ロール紙の白い層
-  const rollPaper = mesh(new THREE.CylinderGeometry(rollR * 1.05, rollR * 1.05, w * 0.83, 18), matLib.sheet, 0, legH * 0.55, -d / 2 + rollR * 0.6);
+  const rollPaper = mesh(new THREE.CylinderGeometry(rollR * 1.05, rollR * 1.05, w * 0.83, 18), matLib.sheet, 0, legH * 0.5, -d / 2 + rollR * 1.1);
   rollPaper.rotation.z = Math.PI / 2;
   rollPaper.scale.set(1, 0.985, 1);
   group.add(rollPaper);
@@ -336,19 +377,20 @@ function buildPrinter({ w, d, h }) {
   const cover = mesh(new THREE.BoxGeometry(w * 0.95, 0.03, d * 0.7), matLib.glass, 0, bodyY + bodyH + 0.02, 0);
   group.add(cover);
 
-  // 前面の出力バスケット（少したわんだ薄板）
-  const basket = mesh(new THREE.BoxGeometry(w * 0.85, 0.02, d * 0.4), matLib.sheet, 0, bodyY * 0.35, d / 2 + d * 0.2);
+  // 前面の出力バスケット（少したわんだ薄板。公称の内側）
+  const basket = mesh(new THREE.BoxGeometry(w * 0.85, 0.02, d * 0.2), matLib.sheet, 0, bodyY * 0.35, d / 2 - d * 0.11);
   basket.rotation.x = -0.15;
   group.add(basket);
   // バスケット支持フレーム
   const basketFrameGeo = new THREE.BoxGeometry(0.03, bodyY * 0.4, 0.03);
-  group.add(mesh(basketFrameGeo, matLib.trim, -w * 0.38, bodyY * 0.2, d / 2 + d * 0.35));
-  group.add(mesh(basketFrameGeo, matLib.trim, w * 0.38, bodyY * 0.2, d / 2 + d * 0.35));
+  for (const sx of [-1, 1]) {
+    group.add(mesh(basketFrameGeo, matLib.trim, sx * w * 0.38, bodyY * 0.2, d / 2 - 0.03));
+  }
 
   // 右端の操作パネル
-  const panel = mesh(new THREE.BoxGeometry(0.18, bodyH * 0.5, 0.12), matLib.trim, w / 2 - 0.12, bodyY + bodyH * 0.6, d * 0.375 + 0.04);
+  const panel = mesh(new THREE.BoxGeometry(0.18, bodyH * 0.5, 0.12), matLib.trim, w / 2 - 0.12, bodyY + bodyH * 0.6, d * 0.375 - 0.02);
   group.add(panel);
-  group.add(mesh(new THREE.BoxGeometry(0.1, 0.08, 0.01), matLib.teal, w / 2 - 0.12, bodyY + bodyH * 0.65, d * 0.375 + 0.1));
+  group.add(mesh(new THREE.BoxGeometry(0.1, 0.08, 0.01), matLib.teal, w / 2 - 0.12, bodyY + bodyH * 0.65, d * 0.375 + 0.045));
 
   group.userData.size = { w, d, h };
   return group;
