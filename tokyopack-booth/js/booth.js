@@ -599,8 +599,8 @@ function planA() {
   zoneLabel('商談・ストック', '', -4.3, -1.35, 0.45)
 
   // 人物
-  person(3.4, 0.45, -75, 'walk'); person(2.2, -0.3, 100, 'walk')
-  person(-2.0, 0.2, -85, 'walk'); person(-4.6, -0.1, -90, 'stand')
+  person(1.5, 0.45, -75, 'walk'); person(-0.4, -0.35, 100, 'walk')
+  person(-2.6, 0.2, -85, 'walk'); person(-4.6, -0.1, -90, 'stand')
   person(-4.3, 3.5, 180); person(-3.2, 3.4, 190, 'walk')
   person(-0.9, 3.35, 175); person(0.4, 3.5, 200, 'walk')
   person(3.1, 3.45, 180); person(5.35, 3.3, 175)
