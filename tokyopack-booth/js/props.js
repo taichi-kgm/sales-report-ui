@@ -45,7 +45,7 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
 export const PRODUCTS = [
   {
     id: 'bm1800', name: 'OT-BM1800', type: 'roll',
-    size: { w: 2.50, d: 1.74, h: 2.03 }, weight: 1848,
+    size: { w: 2.50, d: 1.74, h: 2.03 }, weight: 1848, feed: true,
     src: '電力仕様書 ver1(260424) 木型ユニット有バージョン',
     copy: '実機デモ実施',
   },
@@ -62,17 +62,13 @@ export const PRODUCTS = [
     src: 'OT-SCF3.0 カタログ20250902（羽根φ3.0m・5枚・45/16kg）',
     copy: '羽根φ3.0m・風を体感',
   },
-  {
-    id: 'fanm', name: '移動式FAN', type: 'fanM',
-    size: { w: 0.75, d: 0.65, h: 1.25 }, provisional: true,
-    src: '仮値（電力仕様書が未整備。実寸入手後に差し替え）',
-    copy: '移動・設置が容易',
-  },
+  // 移動式FANは今回の出展から外した（2026-07-25 指示）。
+  // 復活させるときは type: 'fanM' のビルダー（buildFanMobile）がそのまま使える。
   {
     id: 'ijsp', name: 'SP1200', type: 'printer',
-    size: { w: 2.385, d: 2.150, h: 1.68 }, weight: 1500,
+    size: { w: 2.385, d: 2.150, h: 1.68 }, weight: 1500, feed: true,
     src: '電力仕様書 Ver.1.0-260427（機械本体）',
-    copy: '出力サンプル配布',
+    copy: '段ボールへ直接プリント',
   },
 ];
 
@@ -392,6 +388,36 @@ function buildPrinter({ w, d, h }) {
   group.add(panel);
   group.add(mesh(new THREE.BoxGeometry(0.1, 0.08, 0.01), matLib.teal, w / 2 - 0.12, bodyY + bodyH * 0.65, d * 0.375 + 0.045));
 
+  group.userData.size = { w, d, h };
+  return group;
+}
+
+// ============================================================
+// 段ボールシート（1,100×1,000）— スケール確認と加工動線の可視化用
+// ============================================================
+const matBoard = new THREE.MeshStandardMaterial({ color: 0xc19a63, roughness: 0.92, metalness: 0 });
+const matBoardEdge = new THREE.MeshStandardMaterial({ color: 0xa07f4c, roughness: 0.95 });
+
+/** 平置き（床やトレイの上）*/
+export function buildBoardFlat({ w = 1.1, d = 1.0, count = 1 } = {}) {
+  const group = new THREE.Group();
+  const t = 0.006;
+  for (let i = 0; i < count; i++) {
+    const b = mesh(new THREE.BoxGeometry(w, t, d), matBoard, 0, t / 2 + i * (t + 0.002), 0);
+    group.add(b);
+  }
+  group.userData.size = { w, d, h: t * count };
+  return group;
+}
+
+/** 立てかけ（積み置き）。奥行を食わないよう深さは薄いまま */
+export function buildBoardStack({ w = 1.1, h = 1.0, n = 14 } = {}) {
+  const group = new THREE.Group();
+  const d = 0.006 * n;
+  const stack = mesh(new THREE.BoxGeometry(w, h, d), matBoard, 0, h / 2, 0);
+  stack.rotation.x = -0.06;
+  group.add(stack);
+  group.add(mesh(new THREE.BoxGeometry(w + 0.02, 0.02, d + 0.02), matBoardEdge, 0, 0.01, 0));
   group.userData.size = { w, d, h };
   return group;
 }

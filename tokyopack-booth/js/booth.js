@@ -1,8 +1,16 @@
 /**
- * TOKYO PACK 出展ブース 3Dプラン
- * オーシャンテクノロジー株式会社 / 8小間（2×4）= W11,880 × D5,940 × H2,700
+ * TOKYO PACK 2026 出展ブース 3Dプラン
+ * オーシャンテクノロジー株式会社 / 小間番号 2C08（東2ホール）
  *
- * ライトボックス（LED内蔵・角型／多角形／曲面）でブースを構成した3案を切り替えて確認できる。
+ * 小間割図面（2026-07-14版）の実測にもとづく敷地条件:
+ *   8小間 = 2小間 × 4小間 = 5,940 × 11,880、造作上限 H2,700
+ *   長辺11,880 が約5.0mの通路に面する「半島小間」。3面開放・1面は隣接小間と背中合わせ。
+ *
+ * モデルの座標系（図面を90°回して長辺をXに取る）:
+ *   +X … 図面の下（出入口側）／約4.95mの通路      -X … 図面の上（搬入口側）／約4.71mの通路
+ *   +Z … 主通路（約5.04m）。長辺11,880 がここに面する
+ *   -Z … 隣接小間 2E06 / 2C06。通路がないため、**壁を立てられるのはこの面だけ**
+ *
  * 機材寸法は props.js の PRODUCTS、グラフィックは textures.js で一元管理。
  */
 import * as THREE from '../vendor/three.module.min.js'
@@ -11,15 +19,23 @@ import {
 } from './textures.js'
 import {
   PRODUCTS, buildMachine, buildCounter, buildStorage, buildStage,
-  buildMeetingSet, buildStool, buildPerson
+  buildMeetingSet, buildStool, buildPerson, buildBoardFlat, buildBoardStack
 } from './props.js'
 
 // ---------------------------------------------------------------- 定数
 const KOMA = 2.97                 // 1小間
-const BW = KOMA * 4               // 間口 11.88m
+const BW = KOMA * 4               // 主通路に面する長辺 11.88m
 const BD = KOMA * 2               // 奥行 5.94m
 const HMAX = 2.7                  // 造作高さ上限
 const HX = BW / 2, HZ = BD / 2    // 境界（±）
+
+// 小間割図面の実測。3面とも約5.0m
+const AISLE = { front: 5.04, east: 4.95, west: 4.71 }
+
+// 段ボール1,100×1,000 が前後に抜けるための確保寸法。
+// BM1800 と SP1200 は、機械の前後それぞれにこの奥行のクリアランスを取る。
+const BOARD = { w: 1.10, d: 1.00 }
+const CLEAR = 1.20
 
 const COL = {
   navy: 0x0b2530,
@@ -53,7 +69,7 @@ scene.background = new THREE.Color(0x070d11)
 scene.fog = new THREE.Fog(0x070d11, 34, 80)
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400)
-camera.position.set(9.5, 8.5, 13)
+camera.position.set(10.5, 9.6, 15.5)
 
 // 照明（会場照明の明／暗を切り替え）
 const hemi = new THREE.HemisphereLight(0xa9cddb, 0x1b2126, 0.8)
@@ -94,10 +110,10 @@ scene.add(gHall)
     m.position.set(x, 0.001, z)
     gHall.add(m)
   }
-  aisle(40, 3.6, 0, HZ + 1.8)
-  aisle(40, 2.6, 0, -HZ - 1.3)
-  aisle(2.6, 20, HX + 1.3, 0)
-  aisle(2.6, 20, -HX - 1.3, 0)
+  // 小間割図面（2026/07/14版）の実測。3面とも約5.0mの通路に面する
+  aisle(46, AISLE.front, 0, HZ + AISLE.front / 2)
+  aisle(AISLE.east, BD + 2, HX + AISLE.east / 2, 0)
+  aisle(AISLE.west, BD + 2, -HX - AISLE.west / 2, 0)
 
   // 隣接小間（雰囲気づけ）
   const nb = new THREE.MeshStandardMaterial({ color: 0x1d242a, roughness: 0.85 })
@@ -111,11 +127,12 @@ scene.add(gHall)
     t.position.set(x, h + 0.03, z)
     gHall.add(t)
   }
-  // 主通路（+Z）側は視界を確保するため空け、左右と背面のみ隣接小間を置く
-  block(8.9, 5.9, 2.7, -HX - 2.6 - 4.45, 0)
-  block(8.9, 5.9, 2.7, HX + 2.6 + 4.45, 0)
-  block(8.9, 5.9, 2.7, -3.0, -HZ - 1.3 - 2.95)
-  block(5.9, 5.9, 2.7, 4.5, -HZ - 1.3 - 2.95)
+  // -Z は隣接小間（2E06 / 2C06）と背中合わせ。通路がなく、ここだけ壁を立てられる
+  block(BW, BD, 2.7, 0, -HZ - BD / 2)
+  // 通路を挟んだ向かい（主通路側 2G/2I 列、東 2C03 側、西 2C11 側）
+  block(BW, BD, 2.7, 0, HZ + AISLE.front + BD / 2)
+  block(BD, BW, 2.7, HX + AISLE.east + BD / 2, 0)
+  block(BD, BW, 2.7, -HX - AISLE.west - BD / 2, 0)
 }
 
 // ---------------------------------------------------------------- 共有マテリアル
@@ -384,7 +401,7 @@ function dimensions() {
   line(V(-HX, 0.03, z1), V(HX, 0.03, z1))
   line(V(-HX, 0.03, z1 - 0.25), V(-HX, 0.03, z1 + 0.25))
   line(V(HX, 0.03, z1 - 0.25), V(HX, 0.03, z1 + 0.25))
-  const lw = makeLabel('11,880 mm', '間口 4小間', 0.34)
+  const lw = makeLabel('11,880 mm', '主通路に面する長辺 4小間', 0.34)
   lw.position.set(0, 0.42, z1 + 0.3)
   g.add(lw)
   // 奥行
@@ -395,6 +412,10 @@ function dimensions() {
   const ld = makeLabel('5,940 mm', '奥行 2小間', 0.34)
   ld.position.set(x1 + 0.35, 0.42, 0)
   g.add(ld)
+  // 隣接小間の境界（この面だけ壁が立てられる）
+  const ln = makeLabel('隣接小間 2E06 / 2C06', '通路なし＝壁面として使える', 0.3)
+  ln.position.set(0, 0.42, -HZ - 0.55)
+  g.add(ln)
   // 高さ
   line(V(-HX - 0.5, 0, -HZ), V(-HX - 0.5, HMAX, -HZ))
   line(V(-HX - 0.75, HMAX, -HZ), V(-HX - 0.25, HMAX, -HZ))
@@ -409,7 +430,7 @@ function dimensions() {
 }
 
 // ---------------------------------------------------------------- 配置ヘルパ
-let gBooth, gLabels, gPeople
+let gBooth, gLabels, gPeople, gFeed
 
 const _box = new THREE.Box3()
 
@@ -440,7 +461,12 @@ function put(obj, x, z, rotDeg = 0, y = 0, name = '') {
   return obj
 }
 
-/** 機材＋ラベル */
+/**
+ * 機材＋ラベル。
+ * spec.feed が立っている機（BM1800 / SP1200）は、前後に段ボール1,100×1,000が
+ * 抜けるクリアランス帯を登録し、床にゾーン表示を出す。
+ * put() のクランプ後の実位置で登録するので、寄せられた場合もズレない。
+ */
 function machine(id, x, z, rotDeg = 0, y = 0) {
   const spec = PRODUCTS.find(p => p.id === id)
   const m = buildMachine(spec)
@@ -449,9 +475,36 @@ function machine(id, x, z, rotDeg = 0, y = 0) {
   stats.machines++
   const s = spec.size
   const l = makeLabel(spec.name, `${(s.w * 1000).toFixed(0)}×${(s.d * 1000).toFixed(0)}×${(s.h * 1000).toFixed(0)}`, 0.26)
-  l.position.set(x, y + s.h + 0.33, z)
+  l.position.set(m.position.x, y + s.h + 0.33, m.position.z)
   gLabels.add(l)
+  if (spec.feed) registerFeed(m, spec)
   return m
+}
+
+/** 段ボールの搬入出クリアランス（機械の前後） */
+let feedZones = []
+
+function registerFeed(m, spec) {
+  const yaw = m.rotation.y
+  const s = spec.size
+  for (const sign of [1, -1]) {
+    const off = s.d / 2 + CLEAR / 2
+    const cx = m.position.x + Math.sin(yaw) * off * sign
+    const cz = m.position.z + Math.cos(yaw) * off * sign
+    feedZones.push({
+      owner: spec.name, side: sign > 0 ? '前（主通路側）' : '後（段取り側）',
+      cx, cz, hw: s.w / 2, hd: CLEAR / 2, yaw
+    })
+    const f = zoneFloor({ x: cx, z: cz, w: s.w, d: CLEAR, color: 0xffd24a, opacity: 0.16 })
+    f.rotation.z = -yaw            // rotation.x=-90 済みのため、面内回転は z 軸
+    gFeed.add(f)
+  }
+  // 実寸1,100×1,000の板を1枚、後ろ側のクリアランスに置いてスケールを示す
+  const zb = feedZones[feedZones.length - 1]
+  const b = buildBoardFlat({ w: BOARD.w, d: BOARD.d })
+  b.position.set(zb.cx, 0.02, zb.cz)
+  b.rotation.y = yaw
+  gFeed.add(b)
 }
 
 function counter(x, z, rotDeg = 0, text = 'OCEAN TECHNOLOGY', w = 1.0) {
@@ -511,333 +564,272 @@ const T = {
 }
 
 // ---------------------------------------------------------------- 案A：光の回廊
-// 実寸を入れた結果、機材3台（奥行1.74〜2.15m）だけで主通路側を使い切る。
-// そこで回廊は背面寄りへ寄せ、右1小間分を立式FAN（羽根φ3.0m）専用の
-// 「AIRプラザ」として抜き、回廊の出口をそこへ繋げる構成にした。
+// ================================================================
+// 共通パーツ
+// ================================================================
+// 隣接小間（-Z）側の壁。ここは通路がないので、唯一まとまった壁面が取れる。
+// feet:false で足を出さず、奥行を 90mm 程度に抑えて段取り通路を稼ぐ。
+// パネルの実バウンディングは中心から後ろ52mm・前45mm。put() のクランプ余白30mmを
+// 差し引くと、これ以上下げるとクランプで前へ押し戻される限界がこの値になる。
+const WALL_Z = -2.888
+const WALL_H = 2.5
+// 壁の手前面。ここから CLEAR ぶんが段取り通路になる
+const REAR_FACE = WALL_Z + 0.045
+const MACH_BACK = REAR_FACE + CLEAR      // 機材の背面をここに揃える
+
+/** 機材の背面を段取り通路の端に揃えたときの中心Z */
+const backAligned = id => MACH_BACK + PRODUCTS.find(p => p.id === id).size.d / 2
+
+function backWall(segs, faces) {
+  segs.forEach((s, i) => {
+    put(lightbox({
+      w: s.w, h: s.h ?? WALL_H, kind: s.kind ?? 'square',
+      front: faces[i](s.w, s.h ?? WALL_H), feet: false
+    }), s.x, WALL_Z)
+  })
+}
+
+/** 段取り通路そのものの床表示＋段ボールのストック */
+function rearAisle(x0, x1, stacksAt = []) {
+  const cz = (REAR_FACE + MACH_BACK) / 2
+  gBooth.add(zoneFloor({ x: (x0 + x1) / 2, z: cz, w: x1 - x0, d: CLEAR, color: COL.teal, opacity: 0.10 }))
+  zoneLabel('段取り通路', `1,200 ｜ 段ボール1,100×1,000が通る`, (x0 + x1) / 2, cz, 0.42)
+  stacksAt.forEach(x => {
+    const s = buildBoardStack({ w: BOARD.w, h: 0.95, n: 16 })
+    put(s, x, REAR_FACE + 0.12, 0, 0, '段ボールストック')
+  })
+}
+
+// ================================================================
+// 案A：加工ライン
+// ================================================================
+// 隣接側に通しの壁 → その前に1,200の段取り通路 → 機材3台を主通路に正対で一列。
+// BM1800 と SP1200 は前後に1,200のクリアランスを確保し、1,100×1,000の段ボールが抜ける。
 function planA() {
   gBooth.add(boothCarpet())
 
-  const WH = 2.5                      // 壁パネル高さ
-  const ZF = 0.30, ZB = -1.85         // 回廊の前列壁／後列壁
-  const FANX = 4.40, FANZ = 0.15      // 立式FAN（羽根φ3.0m）の中心
-  // 壁列は x -5.65〜+2.30。左端は門の分、右端から先はAIRプラザとして空ける
+  const FANX = -1.14, FANZ = 1.40     // 立式FAN（羽根φ3.0m）の支柱位置
+  const WEST = -4.44                  // ここから -X 側は受付・商談・倉庫のゾーン
 
-  // 前列壁：実機の背当て。開口は設けず、回廊は両端（左サイド通路／AIRプラザ）から入る
-  const front = [
-    { x: -5.175, w: 0.95, kind: 'pentagon' },
-    { x: -4.000, w: 1.40, kind: 'square' },
-    { x: -2.600, w: 1.40, kind: 'square' },
-    { x: -1.200, w: 1.40, kind: 'square' },
-    { x: 0.200, w: 1.40, kind: 'square' },
-    { x: 1.600, w: 1.40, kind: 'square' }
-  ]
-  const frontOuter = [
-    (w) => T.abs(w, WH, 1),
-    (w) => T.sign(w, WH, 'bm1800'),
-    (w) => T.abs(w, WH, 3),
-    (w) => T.sign(w, WH, 'sg1311'),
-    (w) => T.abs(w, WH, 2),
-    (w) => T.sign(w, WH, 'ijsp')
-  ]
-  const frontInner = [
-    (w) => T.abs(w, WH, 0),
-    (w) => T.kanji(w, WH),
-    (w) => T.kv(w, WH, TAGLINE, 'LED内蔵ライトボックス', 'LIGHTBOX'),
-    (w) => T.abs(w, WH, 1),
-    (w) => T.kv(w, WH, '光の回廊', 'LIGHT CORRIDOR', 'PHOTO SPOT'),
-    (w) => T.abs(w, WH, 0)
-  ]
-  front.forEach((s, i) => {
-    put(lightbox({ w: s.w, h: WH, kind: s.kind, front: frontOuter[i](s.w), back: frontInner[i](s.w) }), s.x, ZF)
-  })
+  // 隣接側の通し壁（x -5.90 〜 5.90、11.80m）
+  backWall([
+    { x: -5.06, w: 1.68 }, { x: -3.38, w: 1.68 }, { x: -1.69, w: 1.68 },
+    { x: -0.01, w: 1.68 }, { x: 1.68, w: 1.68 }, { x: 3.37, w: 1.68 },
+    { x: 5.05, w: 1.68, kind: 'pentagon', h: 2.7 }
+  ], [
+    (w, h) => T.kanji(w, h),
+    (w, h) => T.kv(w, h, TAGLINE, 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
+    (w, h) => T.sign(w, h, 'bm1800'),
+    (w, h) => T.abs(w, h, 1),
+    (w, h) => T.sign(w, h, 'sg1311'),
+    (w, h) => T.sign(w, h, 'ijsp'),
+    (w, h) => T.totem(w, h, '包', 'PACKAGE')
+  ])
 
-  // 後列壁：背面通路に開口2か所（x -2.00〜-1.00 / +1.10〜+1.90）
-  const back = [
-    { x: -5.175, w: 0.95, kind: 'pentagon' },
-    { x: -4.025, w: 1.35, kind: 'square' },
-    { x: -2.675, w: 1.35, kind: 'square' },
-    { x: -0.475, w: 1.05, kind: 'square' },
-    { x: 0.575, w: 1.05, kind: 'square' },
-    { x: 2.100, w: 0.40, kind: 'square' }
-  ]
-  const backInner = [
-    (w) => T.abs(w, WH, 2),
-    (w) => T.kv(w, WH, '光を、\n武器にする', 'LIGHTBOX SOLUTION', 'DEMO'),
-    (w) => T.abs(w, WH, 3),
-    (w) => T.kanji(w, WH, '光', 'Light And Shadow', '光と影'),
-    (w) => T.abs(w, WH, 1),
-    (w) => T.abs(w, WH, 0)
-  ]
-  const backOuter = [
-    (w) => T.abs(w, WH, 3),
-    (w) => T.kv(w, WH, '商談・\nご相談', 'MEETING', 'WELCOME'),
-    (w) => T.sign(w, WH, 'fanm'),
-    (w) => T.abs(w, WH, 0),
-    (w) => T.kv(w, WH, TAGLINE, 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
-    (w) => T.abs(w, WH, 2)
-  ]
-  back.forEach((s, i) => {
-    // 180°回転するため front(局所+Z) が背面通路側になる
-    put(lightbox({ w: s.w, h: WH, kind: s.kind, front: backOuter[i](s.w), back: backInner[i](s.w) }), s.x, ZB, 180)
-  })
+  // 段取り通路（壁の前 1,200）。西端は通路へ抜けており、行き止まりにしない
+  rearAisle(-5.94, 5.94, [2.60])
 
-  // 回廊の門（左＝サイド通路側／右＝AIRプラザ側）
-  const gateZ = (ZF + ZB) / 2
-  for (const [gx, tag] of [[-5.80, 'LIGHT CORRIDOR'], [2.40, 'AIR PLAZA →']]) {
-    put(gateArch({
-      span: 1.70, colW: 0.2, beamH: 0.55,
-      texCol: T.totem(0.2, 2.15, '光', 'LIGHT'),
-      texBeam: T.kv(2.1, 0.55, tag, '', '')
-    }), gx, gateZ, 90)
-  }
+  // 機材3台：主通路（+Z）に正対、背面を段取り通路の端に揃える
+  machine('bm1800', -3.19, backAligned('bm1800'))
+  machine('sg1311', 0.79, backAligned('sg1311'))
+  machine('ijsp', 4.51, backAligned('ijsp'))
 
-  // 主通路側（+Z）実機ゾーン：3台とも通路に正対
-  machine('bm1800', -4.55, 1.72)
-  machine('sg1311', -1.60, 1.78)
-  machine('ijsp', 1.35, 1.78)
-
-  // AIRプラザ（右1小間分）：羽根φ3.0m の下に受付と商談を入れる
+  // 立式FAN：BM1800とSG1311の隙間（1,600）に支柱を立て、羽根は機材の上を覆う
   machine('fanv', FANX, FANZ)
-  counter(FANX - 0.05, 2.45, 0)
-  meeting(FANX - 0.05, -1.95, 0)
-  gBooth.add(zoneFloor({ x: FANX, z: FANZ, w: 3.0, d: 3.0, color: COL.teal, opacity: 0.10 }))
-  zoneLabel('AIRプラザ', '羽根φ3.0m を体感', FANX, 2.45, 1.55)
+  zoneLabel('羽根φ3.0m', '羽根下2,260｜機材の上を覆う', FANX, FANZ, 1.75)
 
-  // 背面ゾーン（後列壁の裏・奥行約1.0m）
-  storage(-4.76, -2.53, 0, 2.30, 0.78)
-  machine('fanm', 0.10, -2.55, 180)
+  // SG1311とSP1200の間は 1,400 空けて、主通路と段取り通路をつなぐ
+  gBooth.add(zoneFloor({ x: 2.62, z: -0.60, w: 1.40, d: 3.6, color: 0xffd24a, opacity: 0.10 }))
+  zoneLabel('段取り動線', '1,400', 2.62, 1.35, 0.42)
 
-  // 回廊内の演出
-  stool(-0.40, gateZ); stool(0.35, gateZ)
-  gBooth.add(zoneFloor({ x: -1.82, z: gateZ, w: 8.0, d: 1.95, color: COL.teal, opacity: 0.14 }))
-  zoneLabel('光の回廊', 'LIGHT CORRIDOR', -3.4, gateZ, 0.55)
-  zoneLabel('実機デモゾーン', '', -1.60, 0.75, 0.45)
+  // 西端ゾーン（受付・商談・倉庫）。段取り通路（z -2.84〜-1.64）は空けたまま
+  counter(-5.19, 2.65, 0, 'OCEAN TECHNOLOGY', 1.40)
+  meeting(-5.00, 1.30, 90)
+  storage(-5.24, -0.60, 0, 1.40, 1.10)
+  zoneLabel('受付', 'RECEPTION', -5.19, 2.65, 1.35)
+
+  gBooth.add(zoneFloor({ x: 0.6, z: 2.35, w: 10.5, d: 1.2, color: COL.teal, opacity: 0.10 }))
+  zoneLabel('見学ライン', '主通路から3台が一望', 0.6, 2.62, 0.42)
 
   // 人物
-  person(1.30, gateZ + 0.25, -75, 'walk'); person(-0.95, gateZ - 0.3, 100, 'walk')
-  person(-2.60, gateZ + 0.2, -85, 'walk'); person(-4.60, gateZ - 0.1, -90, 'stand')
-  person(-4.55, 3.30, 180); person(-3.30, 3.40, 190, 'walk')
-  person(-1.60, 3.35, 175); person(-0.20, 3.50, 200, 'walk')
-  person(1.35, 3.40, 180); person(4.35, 3.35, 175)
-  person(3.55, 1.05, 60, 'stand'); person(5.25, 0.55, -60, 'stand')
-  person(3.80, -1.95, 20, 'sit'); person(4.90, -1.95, -20, 'sit')
-  person(-1.50, -2.60, 0, 'stand')
-  stats.openings = 4
+  person(-3.19, 2.55, 180, 'stand'); person(-2.10, 2.70, 195, 'walk')
+  person(0.79, 2.60, 175, 'stand'); person(2.62, 2.75, 200, 'walk')
+  person(4.51, 2.55, 180, 'stand'); person(5.40, 2.70, 165, 'walk')
+  person(-3.19, -2.25, 0, 'stand'); person(2.60, -2.30, 10, 'stand')
+  person(-5.35, 1.85, 100, 'sit'); person(-5.35, 0.75, 80, 'sit')
+  person(-4.60, 2.55, 160, 'stand')
+  stats.openings = 3
 }
 
-// ---------------------------------------------------------------- 案B：センターステージ
+// ================================================================
+// 案B：センターコート
+// ================================================================
+// 立式FANを中央前面に据えて広場をつくり、機材を左右の翼と中央背面に振り分ける。
+// 受付を両短辺に置き、5m通路のどちら側から来ても正面から入れる求心型。
 function planB() {
   gBooth.add(boothCarpet())
 
-  // 中央シンボル（六角形ライトボックス3枚のトライタワー）
-  const hexW = 1.75, hexH = 2.6
-  const cx = 0, cz = -0.45
-  const faces = [
-    () => T.kanji(hexW, hexH),
-    () => T.kv(hexW, hexH, TAGLINE, 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
-    () => T.abs(hexW, hexH, 0)
-  ]
-  for (let i = 0; i < 3; i++) {
-    const a = i * 120
-    const r = 0.55
-    const p = lightbox({ w: hexW, h: hexH, kind: 'hex', front: faces[i](), feet: false })
-    put(p, cx + Math.sin(THREE.MathUtils.degToRad(a)) * r, cz + Math.cos(THREE.MathUtils.degToRad(a)) * r, a)
+  const FANX = 0, FANZ = 1.30
+
+  backWall([
+    { x: -5.132, w: 1.536 }, { x: -3.596, w: 1.536 }, { x: -2.061, w: 1.536 },
+    { x: -0.525, w: 1.536, kind: 'pentagon', h: 2.7 }, { x: 1.011, w: 1.536 },
+    { x: 2.546, w: 1.536 }, { x: 4.082, w: 1.536 }
+  ], [
+    (w, h) => T.abs(w, h, 1),
+    (w, h) => T.sign(w, h, 'bm1800'),
+    (w, h) => T.kanji(w, h),
+    (w, h) => T.kv(w, h, TAGLINE, 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
+    (w, h) => T.sign(w, h, 'sg1311'),
+    (w, h) => T.sign(w, h, 'ijsp'),
+    (w, h) => T.abs(w, h, 2)
+  ])
+
+  rearAisle(-4.85, 4.85, [-0.90, 1.10])
+
+  // 中央背面：SG1311（羽根の真下・実演）／両翼：段ボールを通す2台
+  machine('sg1311', 0, backAligned('sg1311'))
+  machine('bm1800', -3.60, backAligned('bm1800'))
+  machine('ijsp', 3.60, backAligned('ijsp'))
+
+  machine('fanv', FANX, FANZ)
+  gBooth.add(zoneFloor({ x: FANX, z: FANZ - 0.15, w: 3.0, d: 2.9, color: COL.teal, opacity: 0.12 }))
+  zoneLabel('センターコート', '羽根φ3.0mの真下', FANX, FANZ, 1.75)
+
+  // 受付は両短辺（西＝搬入口側／東＝出入口側）
+  counter(-5.30, 2.35, 0, 'OCEAN TECHNOLOGY', 1.20)
+  counter(5.30, 2.35, 0, 'OCEAN TECHNOLOGY', 1.20)
+
+  meeting(-5.35, -0.70, 90)
+  storage(5.40, -2.35, 0, 1.00, 1.10)
+
+  // 両短辺のアイキャッチ
+  for (const sx of [-1, 1]) {
+    put(lightbox({
+      w: 1.30, h: 2.4, kind: sx < 0 ? 'slantR' : 'slantL',
+      front: T.kv(1.3, 2.4, '段ボールを、\n光らせる', 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
+      back: T.abs(1.3, 2.4, 1)
+    }), sx * 5.74, 1.35, sx < 0 ? -90 : 90)
   }
-
-  // 中央デモステージ
-  put(buildStage({ w: 4.6, d: 2.4, h: 0.15 }), 0, 1.75, 0, 0, 'ステージ')
-  machine('sg1311', 0, 1.80, 0, 0.15)
-  stool(-1.95, 0.95, 0.15); stool(1.95, 0.95, 0.15)
-  gBooth.add(zoneFloor({ x: 0, z: 1.75, w: 4.6, d: 2.4, color: COL.teal, opacity: 0.12 }))
-  zoneLabel('実演ステージ', 'LIVE DEMO', 0, 0.35, 0.62)
-
-  // 外周の機材（通路に正対）。立式FANは羽根φ3.0mの円が要るため右1小間分を丸ごと使う
-  machine('bm1800', -3.75, 2.05)
-  machine('ijsp', -4.35, -0.30, 90)
-  machine('fanv', 4.40, 0.10)
-  machine('fanm', 4.95, -1.15, -90)
-  zoneLabel('羽根φ3.0m', '真下を通れる（羽根下2,260）', 4.40, 0.10, 1.75)
-
-  // 受付（主通路 右手前）
-  counter(2.95, 2.60, 0)
-  counter(4.05, 2.60, 0)
-  zoneLabel('受付 / RECEPTION', '', 3.5, 3.0, 0.45)
-
-  // 背面のグラフィックウォール（開口 x +0.45〜+2.05）
-  const WH = 2.5
-  const bs = [
-    { x: -3.55, w: 1.6, kind: 'slantR', f: 0 },
-    { x: -1.95, w: 1.6, kind: 'square', f: 1 },
-    { x: -0.35, w: 1.6, kind: 'square', f: 2 },
-    { x: 2.65, w: 1.6, kind: 'slantL', f: 3 }
-  ]
-  const backSigns = [
-    (w) => T.sign(w, WH, 'fanv'),
-    (w) => T.kv(w, WH, '包む、を\n進化させる', 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
-    (w) => T.sign(w, WH, 'fanm'),
-    (w) => T.abs(w, WH, 1)
-  ]
-  bs.forEach(s => {
-    put(lightbox({
-      w: s.w, h: WH, kind: s.kind,
-      front: T.abs(s.w, WH, (s.f + 2) % 4),   // プラザ側
-      back: backSigns[s.f](s.w)               // 背面通路側
-    }), s.x, -1.80)
-  })
-
-  // 左側面のグラフィック（商談スペースの背当て）
-  for (const z of [-0.22, -1.45]) {
-    put(lightbox({
-      w: 1.2, h: 2.4, front: T.abs(1.2, 2.4, 2), back: T.kv(1.2, 2.4, '光で\n伝える', '', 'LIGHTBOX')
-    }), -5.75, z, -90)
-  }
-
-  meeting(-2.30, -2.48, 0)
-  storage(4.30, -2.30, 0, 1.45, 1.2)
-
-  // 四隅トーテム
-  const totems = [[-5.50, 2.52, -45], [5.50, 2.52, 45], [-5.50, -2.52, -135], [5.50, -2.52, 135]]
-  totems.forEach(([x, z, r], i) => {
-    put(lightbox({
-      w: 0.75, h: HMAX, front: T.totem(0.75, HMAX, ['光', '包', 'FAN', 'INK'][i], ['LIGHTBOX', 'PACKAGE', 'AIR', 'PRINT'][i])
-    }), x, z, r)
-  })
 
   // 人物
-  person(-0.4, 3.3, 180); person(0.9, 3.45, 175); person(-1.6, 3.4, 190, 'walk')
-  person(1.9, 2.9, 200, 'stand'); person(-1.9, 0.65, 0, 'sit', 0.15)
-  person(0.0, 2.4, 180, 'stand', 0.15)
-  person(-3.4, 3.4, 180); person(3.4, 3.3, 170)
-  person(-5.6, 0.2, 90, 'walk'); person(5.7, -0.4, -90, 'walk')
-  person(-2.6, -2.6, 15, 'sit'); person(-2.0, -2.6, -15, 'sit')
-  person(3.2, -2.4, 180, 'stand')
-  stats.openings = 8
+  person(-0.75, 2.35, 175, 'stand'); person(0.85, 2.45, 190, 'stand')
+  person(-3.60, 2.10, 180, 'stand'); person(-2.40, 2.55, 200, 'walk')
+  person(3.60, 2.30, 180, 'stand'); person(2.45, 2.60, 165, 'walk')
+  person(-3.60, -2.25, 0, 'stand'); person(1.10, -2.30, 10, 'stand')
+  person(-5.35, 0.15, 100, 'sit'); person(-5.35, -1.55, 80, 'sit')
+  person(5.30, 1.60, 175, 'stand')
+  stats.openings = 3
 }
 
-// ---------------------------------------------------------------- 案C：光のプラザ（曲面）
+// ================================================================
+// 案C：ライン生産
+// ================================================================
+// 機材を90°振り、段ボールの流れをブースの長手（11,880）方向に取る。
+// 西から東へ「素材 → BM1800 → SP1200 → SG1311」と一直線に流れ、
+// 5m通路を歩く人にはその流れ全体が横から一望できる。
+// 各機の前後クリアランスは、隣り合う機械どうしで共用する（現場と同じ考え方）。
 function planC() {
   gBooth.add(boothCarpet())
 
-  // 背面 S字曲面ウォール（フレームレス曲面ライトボックス）
-  const R = 3.55, WH = 2.6
-  const arcLen = R * Math.PI * 96 / 180
-  gBooth.add(curvedWall({
-    cx: -2.6, cz: 1.5, radius: R, startDeg: 150, lenDeg: 96, h: WH,
-    inner: T.kv(arcLen, WH, TAGLINE, 'OCEAN TECHNOLOGY  /  LED LIGHTBOX', 'TOKYO PACK'),
-    outer: T.sign(arcLen, WH, 'sg1311')
-  }))
-  // 右アークは 110°→130° に詰めた。羽根φ3.0mの円と正面衝突するため、
-  // 右前の1小間分を FAN のプラザとして空ける必要がある
-  const arcLenR = R * Math.PI * 80 / 180
-  gBooth.add(curvedWall({
-    cx: 2.6, cz: 1.5, radius: R, startDeg: 130, lenDeg: 80, h: WH,
-    inner: T.abs(arcLenR, WH, 1),
-    outer: T.kv(arcLenR, WH, '光を、\n包む力に', 'LED LIGHTBOX SOLUTION', 'TOKYO PACK')
-  }))
+  const CZ = 0.10                       // 機材列の中心Z
+  const FANX = -4.44, FANZ = 0.10
 
-  // 中央シンボルタワー
-  put(tower({
-    w: 1.1, h: HMAX,
-    faces: [
-      T.kanji(1.1, HMAX, '包', 'PACK', TAGLINE),
-      T.totem(1.1, HMAX, '光', 'LIGHTBOX'),
-      T.kv(1.1, HMAX, '包装を\n光らせる', 'OCEAN', 'PACK'),
-      T.abs(1.1, HMAX, 3)
-    ]
-  }), 0, -0.35)
+  // 隣接側の通し壁（倉庫のぶんだけ西を空ける）
+  backWall([
+    { x: -3.571, w: 1.457 }, { x: -2.114, w: 1.457 }, { x: -0.657, w: 1.457 },
+    { x: 0.800, w: 1.457 }, { x: 2.257, w: 1.457, kind: 'pentagon', h: 2.7 },
+    { x: 3.714, w: 1.457 }, { x: 5.171, w: 1.457 }
+  ], [
+    (w, h) => T.abs(w, h, 1),
+    (w, h) => T.sign(w, h, 'bm1800'),
+    (w, h) => T.kanji(w, h),
+    (w, h) => T.sign(w, h, 'ijsp'),
+    (w, h) => T.kv(w, h, TAGLINE, 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
+    (w, h) => T.sign(w, h, 'sg1311'),
+    (w, h) => T.abs(w, h, 2)
+  ])
 
-  // インフォメーション（円形カウンター3台）
-  const INFX = -1.05, INFZ = 1.85
-  for (let i = 0; i < 3; i++) {
-    const a = i * 120 + 60
-    const r = 0.78
-    counter(
-      INFX + Math.sin(THREE.MathUtils.degToRad(a)) * r,
-      INFZ + Math.cos(THREE.MathUtils.degToRad(a)) * r,
-      a, 'OCEAN TECHNOLOGY', 1.1
-    )
+  // 機材を90°振って一直線に。前後クリアランスは隣どうしで共用される
+  machine('bm1800', -1.72, CZ, 90)
+  machine('ijsp', 1.425, CZ, 90)
+  machine('sg1311', 4.76, CZ, 90)
+
+  // 立式FANは列の起点（西端）。羽根の下が素材ステーションになる
+  machine('fanv', FANX, FANZ)
+  zoneLabel('素材ステーション', '羽根φ3.0mの下', FANX, FANZ + 0.9, 1.45)
+
+  // 流れの床表示
+  gBooth.add(zoneFloor({ x: 0.6, z: CZ, w: 11.0, d: 0.5, color: 0xffd24a, opacity: 0.10 }))
+  zoneLabel('段ボールの流れ →', '1,100×1,000', -0.2, CZ - 1.6, 0.42)
+
+  // 背面帯：倉庫・ストック・商談
+  storage(-5.10, -2.30, 0, 1.50, 1.10)
+  meeting(4.50, -2.15, 0)
+  for (const x of [-0.20, 2.80]) {
+    put(buildBoardStack({ w: BOARD.w, h: 0.95, n: 16 }), x, -2.55, 0, 0, '段ボールストック')
   }
-  gBooth.add(zoneFloor({ x: INFX, z: INFZ, w: 3.0, d: 2.6, color: COL.accent ?? 0xffd24a, opacity: 0.07 }))
-  zoneLabel('インフォメーション', '四方から接客', INFX, INFZ, 1.35)
 
-  // 斜め配置の実機（回遊動線に正対）
-  // ステージは廃止。SG1311の実寸（2,259×2,076）を20°振ると壇まで含めて4m級になり、
-  // 曲面ウォール・タワー・カウンターのどれかを必ず食う。床のゾーン表示で代替する。
-  machine('sg1311', -2.85, -0.60, 12)
-  gBooth.add(zoneFloor({ x: -2.85, z: -0.60, w: 3.1, d: 2.9, color: COL.teal, opacity: 0.12 }))
-  machine('bm1800', -4.25, 2.05, 0)
-  machine('ijsp', 1.75, 1.80, 0)
+  // 受付は主通路の中央
+  counter(0, 2.40, 0, 'OCEAN TECHNOLOGY', 1.60)
+  zoneLabel('受付', 'RECEPTION', 0, 2.40, 1.35)
 
-  // 右前1小間分＝AIRプラザ。羽根φ3.0mの円がそのまま平面計画の与条件になる
-  machine('fanv', 4.42, 1.20)
-  machine('fanm', 2.60, -1.05, 200)
-  gBooth.add(zoneFloor({ x: 4.42, z: 1.20, w: 3.0, d: 3.0, color: COL.teal, opacity: 0.10 }))
-  zoneLabel('AIRプラザ', '羽根φ3.0m', 4.42, 1.20, 1.75)
-
-  // 側面のアイキャッチは左のみ。右側面は羽根φ3.0mそのものが看板になるため空ける
+  // 東端のアイキャッチ
   put(lightbox({
-    w: 1.3, h: 2.4, kind: 'slantR',
-    front: T.sign(1.3, 2.4, 'bm1800'), back: T.abs(1.3, 2.4, 1)
-  }), -5.75, 2.20, -90)
-
-  // 背面通路のトーテム（曲面ウォールの切れ目＝裏動線の入口を挟む）
-  put(lightbox({ w: 0.7, h: HMAX, front: T.totem(0.7, HMAX, '光', 'LIGHTBOX'), back: T.abs(0.7, HMAX, 2) }), -1.15, -2.60, 180)
-  put(lightbox({ w: 0.7, h: HMAX, front: T.totem(0.7, HMAX, '包', 'PACKAGE'), back: T.abs(0.7, HMAX, 3) }), 1.15, -2.60, 180)
-
-  // バックヤード（曲面ウォールの裏）
-  meeting(-4.55, -2.30, 10)
-  storage(5.10, -2.40, 0, 1.4, 1.0)
-  zoneLabel('商談スペース', '', -4.7, -1.6, 1.2)
+    w: 1.30, h: 2.4, kind: 'slantL',
+    front: T.kv(1.3, 2.4, '段ボールを、\n光らせる', 'OCEAN TECHNOLOGY', 'TOKYO PACK'),
+    back: T.abs(1.3, 2.4, 1)
+  }), 5.74, 2.10, 90)
 
   // 人物
-  person(-1.4, 3.3, 180); person(0.6, 3.45, 175, 'walk'); person(2.6, 3.3, 195)
-  person(-0.35, 2.3, 200, 'stand'); person(-2.45, 2.3, 160, 'stand')
-  person(-3.3, 1.0, 30, 'stand'); person(-1.4, -0.9, 20, 'stand')
-  person(3.15, 1.2, 90, 'stand'); person(5.35, 0.9, -105, 'walk')
-  person(-5.1, -2.8, 10, 'sit'); person(-4.4, -2.75, -20, 'sit')
-  person(0.0, -2.3, 0, 'walk')
-  stats.openings = 9
+  person(-1.72, 2.10, 180, 'stand'); person(-0.60, 2.30, 195, 'walk')
+  person(1.425, 2.05, 180, 'stand'); person(2.60, 2.35, 200, 'walk')
+  person(4.30, 2.15, 175, 'stand'); person(-3.10, 2.25, 165, 'walk')
+  person(-3.15, 0.10, 90, 'stand'); person(3.10, 0.10, -90, 'stand')
+  person(-5.10, -1.35, 0, 'stand'); person(4.05, -2.15, 20, 'sit')
+  person(4.95, -2.15, -20, 'sit')
+  stats.openings = 3
 }
 
 // ---------------------------------------------------------------- プラン定義
 const PLANS = [
   {
-    id: 'A', key: 'PLAN A', name: '光の回廊',
-    en: 'LIGHT CORRIDOR',
-    desc: 'ブースを横断する光のトンネルと、その出口にある羽根φ3.0mのAIRプラザ。左サイド通路から吸い込んでFANの下へ抜けさせる回遊型。',
+    id: 'A', key: 'PLAN A', name: '加工ライン',
+    en: 'PROCESS LINE',
+    desc: '隣接側の壁を背にして機材3台を主通路に正対で一列。壁の前1,200を段取り通路として通し、段ボールを機材の裏から入れて表へ出す。',
     points: [
-      '両面プリントのライトボックス壁2列で「光の回廊」を構成。撮影スポットとしてSNS拡散を狙う',
-      '主通路側に OT-BM1800／JWEI SG1311／SP1200 を実寸のまま正対配置。3台で間口の約7mを使い切る',
-      '右1小間分は立式FAN専用のAIRプラザ。羽根の下（床から2,260）に受付カウンターと商談セットを潜り込ませる',
-      '回廊の出入口は左サイド通路とAIRプラザの2か所、背面通路への開口が2か所'
+      '壁が立てられるのは隣接小間（2E06/2C06）と接する長辺だけ。そこに10.4mの通しライトボックス壁を取る',
+      '壁の前に1,200の段取り通路を通し、BM1800とSP1200の前後に1,100×1,000が抜けるクリアランスを確保',
+      '5m通路を歩く人からは11.88mの長辺越しに3台が一望できる。壁で視界を切らない',
+      '立式FANの支柱は機材の隙間に立て、羽根φ3.0mは機材の上を覆う（羽根下2,260）'
     ],
-    walk: { pos: [5.30, 1.62, -0.30], target: [-5.85, 1.5, -0.80] },
+    walk: { pos: [5.60, 1.62, 3.90], target: [-5.90, 1.5, 1.10] },
     build: planA
   },
   {
-    id: 'B', key: 'PLAN B', name: 'センターステージ',
-    en: 'CENTER STAGE',
-    desc: '中央に六角形ライトボックスのシンボルタワーと実演ステージ。四方から視線を集める求心型。',
+    id: 'B', key: 'PLAN B', name: 'センターコート',
+    en: 'CENTER COURT',
+    desc: '立式FANを中央前面に据えて広場をつくり、段ボールを通す2台を左右の翼に振る求心型。受付を両短辺に置く。',
     points: [
-      'H2,700 の六角形トライタワーで遠方からの視認性を確保（会場内のランドマーク化）',
-      'JWEI SG1311 をステージ上で実演し、立ち見の人だかりそのものを集客装置にする',
-      '機材は外周に通路正対で配置、受付は主通路右手／背面はバックヤードに集約',
-      '立式FAN は右1小間分を丸ごと使う。羽根の下は通り抜けできるため回遊は止まらない'
+      '羽根φ3.0mの真下を人だまりにする。中央背面のSG1311を実演台にして視線を集める',
+      'BM1800とSP1200を左右の翼に離し、前後クリアランスを取り合わないようにした',
+      '受付を東西どちらの短辺にも置く。5m通路のどちら側から来ても正面から入れる',
+      '段取り通路は壁の前を東西に通し、中央でストックを持つ'
     ],
-    walk: { pos: [0.2, 1.62, 5.4], target: [0, 1.55, -0.6] },
+    walk: { pos: [0.0, 1.62, 6.60], target: [0, 1.55, -1.20] },
     build: planB
   },
   {
-    id: 'C', key: 'PLAN C', name: '光のプラザ',
-    en: 'LIGHT PLAZA',
-    desc: '曲面ライトボックスのS字ウォールで囲み、円形インフォメーションを置く開放型。右前は羽根φ3.0mのAIRプラザ。',
+    id: 'C', key: 'PLAN C', name: 'ライン生産',
+    en: 'LINE PRODUCTION',
+    desc: '機材を90°振り、段ボールの流れを長手（11,880）方向に取る。西から東へ一直線に流し、その流れ全体を通路から横に見せる。',
     points: [
-      'フレームレス曲面モジュールのS字ウォール。角型では出せない没入感と写真映え',
-      '円形カウンターで四方から同時接客。滞留を集めて「賑わい」を見せる',
-      '右アークを110°→130°に詰めて右前1小間分を空け、立式FANの円（φ3.0m）を成立させた',
-      'SG1311は実寸2,259×2,076。20°振ると壇まで含めて4m級になるためステージは廃止し、床のゾーン表示に置き換えた'
+      '素材 → BM1800 → SP1200 → SG1311 と一直線。工場のラインをそのまま持ち込む見せ方',
+      '前後クリアランスを隣り合う機械どうしで共用するため、11.88mの長手に4工程が収まる',
+      '立式FANは列の起点に置き、羽根の下を素材ステーションにする',
+      '主通路からは機械の側面と流れが同時に見える。受付は中央'
     ],
-    walk: { pos: [-5.4, 1.62, 3.4], target: [4.4, 1.5, 0.6] },
+    walk: { pos: [-6.60, 1.62, 2.20], target: [6.20, 1.5, 0.60] },
     build: planC
   }
 ]
@@ -861,6 +853,8 @@ function buildPlan(i) {
   if (gBooth) { scene.remove(gBooth); disposeGroup(gBooth) }
   if (gLabels) { scene.remove(gLabels); disposeGroup(gLabels) }
   if (gPeople) { scene.remove(gPeople); disposeGroup(gPeople) }
+  if (gFeed) { scene.remove(gFeed); disposeGroup(gFeed) }
+  feedZones = []
   lightboxMats.length = 0
   glowLights.forEach(l => scene.remove(l))
   glowLights.length = 0
@@ -869,7 +863,8 @@ function buildPlan(i) {
   gBooth = new THREE.Group()
   gLabels = new THREE.Group()
   gPeople = new THREE.Group()
-  scene.add(gBooth, gLabels, gPeople)
+  gFeed = new THREE.Group()
+  scene.add(gBooth, gLabels, gPeople, gFeed)
 
   PLANS[i].build()
 
@@ -894,6 +889,7 @@ const toggles = {
   grid: { label: '小間グリッド', on: false },
   dims: { label: '寸法表示', on: true },
   labels: { label: '機材ラベル', on: true },
+  feed: { label: '段ボール搬入出クリアランス', on: true },
   people: { label: '人物（H1,700）', on: true }
 }
 
@@ -907,6 +903,7 @@ function applyToggles() {
   gDims.visible = toggles.dims.on
   if (gLabels) gLabels.visible = toggles.labels.on
   if (gPeople) gPeople.visible = toggles.people.on
+  if (gFeed) gFeed.visible = toggles.feed.on
 
   const lit = toggles.lit.on
   const bright = toggles.hallLight.on
@@ -924,12 +921,13 @@ function applyToggles() {
 }
 
 // ---------------------------------------------------------------- 視点
+// 背面（-Z）は隣接小間なので通路がない。代わりに両短辺の通路からの見えを用意する
 const VIEWS = [
-  { id: 'iso', label: '俯瞰', pos: [8.6, 7.6, 11.6], target: [0, 1.1, 0] },
-  { id: 'plan', label: '平面', pos: [0, 15.2, 0.6], target: [0, 0, 0] },
-  { id: 'front', label: '主通路', pos: [0, 3.4, 15.2], target: [0, 1.35, 0] },
-  { id: 'side', label: '側面通路', pos: [10.2, 3.4, 4.6], target: [0, 1.25, 0.2] },
-  { id: 'back', label: '背面通路', pos: [-7.0, 3.6, -6.6], target: [0.5, 1.2, -0.6] },
+  { id: 'iso', label: '俯瞰', pos: [10.5, 9.6, 15.5], target: [0, 1.1, 0.2] },
+  { id: 'plan', label: '平面', pos: [0, 18.0, 0.4], target: [0, 0, 0] },
+  { id: 'front', label: '主通路', pos: [0, 3.6, 14.0], target: [0, 1.35, 0] },
+  { id: 'east', label: '東側通路', pos: [12.2, 3.4, 4.2], target: [-1.0, 1.3, 0.2] },
+  { id: 'west', label: '西側通路', pos: [-12.2, 3.4, 4.2], target: [1.0, 1.3, 0.2] },
   { id: 'walk', label: '歩行視点', pos: null, target: null }
 ]
 let activeView = 'iso'
@@ -1270,7 +1268,22 @@ const TOL = 0.005   // 5mm。モデリング上の接触は干渉としない
 function audit() {
   const objs = gBooth.children.filter(o => o.userData.placed)
   const hulls = objs.flatMap(hullsOf)
-  const r = { plan: PLANS[current].id, objects: objs.length, over: [], tall: [], fit: [], hits: [] }
+  const r = { plan: PLANS[current].id, objects: objs.length, over: [], tall: [], fit: [], hits: [], feed: [] }
+
+  // 段ボール1,100×1,000の搬入出クリアランス（BM1800 / SP1200 の前後）。
+  // 小間の外にはみ出していないか、床〜1.6mに何か placed されていないかを見る。
+  // 立式FANの羽根（下端2,260）はこの高さ帯に入らないので邪魔とみなさない。
+  feedZones.forEach(z => {
+    const zone = { ...z, y0: 0, y1: 1.6, round: false }
+    const outMm = Math.round(outOfBooth(zone) * 1000)
+    if (outMm > TOL * 1000) r.feed.push({ name: z.owner, side: z.side, why: '小間外へはみ出し', mm: outMm })
+    hulls.forEach(h => {
+      if (h.owner === z.owner) return
+      if (yOverlap(h, zone) <= TOL) return
+      const d = overlap2D(zone, h)
+      if (d > TOL) r.feed.push({ name: z.owner, side: z.side, why: `${h.owner}が塞ぐ`, mm: Math.round(d * 1000) })
+    })
+  })
 
   // 実メッシュが電力仕様書の公称寸法に収まっているか（飾りのはみ出し検出）
   objs.filter(o => o.userData.spec).forEach(o => {
@@ -1303,7 +1316,7 @@ function audit() {
       }
     }
   }
-  r.ok = !r.over.length && !r.tall.length && !r.fit.length && !r.hits.length
+  r.ok = !r.over.length && !r.tall.length && !r.fit.length && !r.hits.length && !r.feed.length
   return r
 }
 
